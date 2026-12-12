@@ -69,7 +69,7 @@ jobs:
       - name: Push per-arch image to GHCR
         if: github.event_name != 'pull_request'
         id: push
-        uses: projectbluefin/actions/bootc-build/push-image@f78f646a43c2002a25353a9b751945464dde6a64 # v1
+        uses: projectbluefin/actions/bootc-build/push-image@ffd2dd0d00f3e11e3920bfbc4b0b2213041a5f15 # v1
         with:
           image-name: ${{ env.IMAGE_NAME }}
           tags: "${{ github.sha }}-${{ matrix.platform }}"
@@ -126,7 +126,7 @@ jobs:
 
       - name: Create and push multi-arch manifest
         id: manifest
-        uses: projectbluefin/actions/bootc-build/create-manifest@f78f646a43c2002a25353a9b751945464dde6a64 # v1
+        uses: projectbluefin/actions/bootc-build/create-manifest@ffd2dd0d00f3e11e3920bfbc4b0b2213041a5f15 # v1
         with:
           image-name: ${{ env.IMAGE_NAME }}
           tags: |
@@ -153,7 +153,7 @@ jobs:
             --compat-auth-file "${HOME}/.docker/config.json"
 
       - name: Sign and publish multi-arch image
-        uses: projectbluefin/actions/bootc-build/sign-and-publish@f78f646a43c2002a25353a9b751945464dde6a64 # v1
+        uses: projectbluefin/actions/bootc-build/sign-and-publish@ffd2dd0d00f3e11e3920bfbc4b0b2213041a5f15 # v1
         with:
           image: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
           digest: ${{ steps.manifest.outputs.digest }}
