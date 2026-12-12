@@ -8,7 +8,6 @@ on:
       - 'wallpapers/**'
       - 'package-gnome-wallpapers.sh'
       - 'Containerfile'
-      - '.github/workflows/build-and-publish-wallpapers.yml'
   workflow_dispatch:
 
 concurrency:
