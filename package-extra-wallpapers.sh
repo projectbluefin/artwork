@@ -40,6 +40,20 @@ echo "Packaged $(find "${DEST}/gnome" -type f | wc -l) files into ${DEST}/bluefi
 for tool in djxl rsvg-convert ffmpeg; do
     command -v "${tool}" >/dev/null 2>&1 || { echo "Missing required tool: ${tool} (see .github/workflows/bluefin-wallpapers-extra.yml)" >&2; exit 1; }
 done
+# AVIF encode: libsvtav1 is ~6x faster than libaom-av1 on full-res stills
+# (measured ~12s vs ~71s per 5461x3549 image) and ships with ubuntu ffmpeg.
+# libsvtav1 encodes yuv420, so dimensions are scaled to even (<=1px crop).
+# Fall back to libaom-av1 only when libsvtav1 is unavailable. Either path
+# fails loudly; never mask an encode error with a silent default encode.
+ENCODERS="$(ffmpeg -hide_banner -encoders 2>/dev/null)"
+if grep -q 'libsvtav1' <<< "${ENCODERS}"; then
+    AVIF_ENCODER=libsvtav1
+elif grep -q 'libaom-av1' <<< "${ENCODERS}"; then
+    AVIF_ENCODER=libaom-av1
+else
+    echo "Missing required AVIF encoder: libsvtav1 or libaom-av1 (see .github/workflows/bluefin-wallpapers-extra.yml)" >&2
+    exit 1
+fi
 mkdir -p "${DEST}/png" "${DEST}/kde"
 for wp in "${WALLPAPERS[@]}"; do
     src="wallpapers/${wp}"
@@ -52,8 +66,12 @@ for wp in "${WALLPAPERS[@]}"; do
             *.svg) rsvg-convert --output "$png" "$f" ;;
             *.jxl) djxl "$f" "$png" >/dev/null ;;
         esac
-        ffmpeg -loglevel error -y -i "$png" -c:v libaom-av1 -crf 30 -preset 6 - still-picture=1 "${DEST}/kde/${stem}.avif" 2>/dev/null || \
-          ffmpeg -loglevel error -y -i "$png" "${DEST}/kde/${stem}.avif"
+        if [ "${AVIF_ENCODER}" = libsvtav1 ]; then
+            ffmpeg -loglevel error -y -i "$png" -vf "scale='trunc(iw/2)*2':'trunc(ih/2)*2'" \
+              -c:v libsvtav1 -crf 32 -preset 8 "${DEST}/kde/${stem}.avif"
+        else
+            ffmpeg -loglevel error -y -i "$png" -c:v libaom-av1 -crf 30 -preset 6 -still-picture 1 "${DEST}/kde/${stem}.avif"
+        fi
     done
 done
 [ "$(find "${DEST}/png" -name '*.png' | wc -l)" -gt 0 ] || { echo "No PNGs produced" >&2; exit 1; }

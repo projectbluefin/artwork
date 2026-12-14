@@ -28,14 +28,14 @@ def artwork_paths():
                 yield path
 
 
-def run(*command):
+def run(*command, timeout=120):
     result = subprocess.run(
         [str(arg) for arg in command],
         cwd=ROOT,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
-        timeout=120,
+        timeout=timeout,
     )
     if result.returncode:
         raise AssertionError(f"{' '.join(map(str, command))}:\n{result.stderr}")
@@ -170,7 +170,9 @@ class ArtworkTests(unittest.TestCase):
         self.assertGreater(expected, 0)
         with tempfile.TemporaryDirectory() as directory:
             dest = Path(directory) / "extra"
-            run("bash", ROOT / "package-extra-wallpapers.sh", dest)
+            # Full-res SVG/JXL->PNG->AVIF conversion of every extra source
+            # takes minutes, far beyond the 120s default used for 32px probes.
+            run("bash", ROOT / "package-extra-wallpapers.sh", dest, timeout=900)
             for bundle, suffix in (("gnome", None), ("kde", ".avif"), ("png", ".png")):
                 tarball = dest / f"bluefin-wallpapers-extra-{bundle}.tar.zstd"
                 self.assertTrue(tarball.is_file(), f"missing {tarball.name}")
