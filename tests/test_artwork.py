@@ -155,6 +155,34 @@ class ArtworkTests(unittest.TestCase):
                 with self.subTest(source=path.relative_to(ROOT)):
                     validate_wallpaper(path, ROOT / "wallpapers")
 
+    def test_extra_bundles_ship_gnome_kde_and_png(self):
+        """The bluefin-extra release must publish all three bundles (#27):
+        GNOME unchanged, plus flat PNGs and KDE AVIFs converted from sources."""
+        script_text = (ROOT / "package-extra-wallpapers.sh").read_text(encoding="utf-8")
+        match = re.search(r"WALLPAPERS=\(([^)]+)\)", script_text)
+        self.assertTrue(match, "package-extra-wallpapers.sh must declare WALLPAPERS")
+        wallpapers = match.group(1).split()
+        expected = sum(
+            len(list((ROOT / "wallpapers" / wp).glob("*.svg")))
+            + len(list((ROOT / "wallpapers" / wp).glob("*.jxl")))
+            for wp in wallpapers
+        )
+        self.assertGreater(expected, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            dest = Path(directory) / "extra"
+            run("bash", ROOT / "package-extra-wallpapers.sh", dest)
+            for bundle, suffix in (("gnome", None), ("kde", ".avif"), ("png", ".png")):
+                tarball = dest / f"bluefin-wallpapers-extra-{bundle}.tar.zstd"
+                self.assertTrue(tarball.is_file(), f"missing {tarball.name}")
+                listing = subprocess.run(
+                    ["tar", "--zstd", "-tf", str(tarball)],
+                    cwd=ROOT, capture_output=True, text=True, check=True, timeout=120,
+                ).stdout.splitlines()
+                if suffix:
+                    images = [name for name in listing if name.endswith(suffix)]
+                    self.assertEqual(len(images), expected, f"{bundle} bundle image count")
+                    self.assertTrue(all("/" not in name.strip("./") for name in images), f"{bundle} bundle must be flat")
+
     def test_corrupted_assets_fail(self):
         """Isolated invalid or truncated assets must be rejected by format checks."""
         with tempfile.TemporaryDirectory() as directory:
