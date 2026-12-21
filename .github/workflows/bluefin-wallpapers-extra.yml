@@ -38,6 +38,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install conversion tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libjxl-tools librsvg2-bin
+
       - name: Package extra wallpapers
         run: ./package-extra-wallpapers.sh dist/extra
 
@@ -48,10 +54,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="bluefin-extra-v$(date -u +%Y-%m-%d)"
+          ASSETS=(
+            dist/extra/bluefin-wallpapers-extra-gnome.tar.zstd
+            dist/extra/bluefin-wallpapers-extra-kde.tar.zstd
+            dist/extra/bluefin-wallpapers-extra-png.tar.zstd
+          )
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/extra/bluefin-wallpapers-extra-gnome.tar.zstd --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/extra/bluefin-wallpapers-extra-gnome.tar.zstd \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
-              --notes "Bluefin extra wallpapers (GNOME). Install: brew install --cask projectbluefin/tap/bluefin-wallpapers-extra"
+              --notes "Bluefin extra wallpapers (GNOME, KDE, PNG). Install: brew install --cask projectbluefin/tap/bluefin-wallpapers-extra"
           fi
