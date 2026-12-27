@@ -90,6 +90,8 @@ def validate_artwork(path):
 
 
 def validate_wallpaper_structure(path):
+    if not path.read_bytes().startswith(b"<?xml "):
+        raise AssertionError(f"{path}: missing <?xml ...?> declaration")
     root = ET.parse(path).getroot()
     if root.tag == "background":
         start = root.find("starttime")
@@ -163,7 +165,8 @@ class ArtworkTests(unittest.TestCase):
                 "corrupt.svg": "<svg xmlns='http://www.w3.org/2000/svg'><path d='M'</svg>",
                 "missing_viewbox.svg": "<svg xmlns='http://www.w3.org/2000/svg'></svg>",
                 "missing_ref.svg": "<svg xmlns='http://www.w3.org/2000/svg'><use href='missing.png'/></svg>",
-                "corrupt.xml": "<background><starttime><year>2020</year></starttime></background>",
+                "corrupt.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><background><starttime><year>2020</year></starttime></background>",
+                "missing_decl.xml": "<background><starttime><year>2020</year><month>1</month><day>1</day><hour>0</hour><minute>0</minute><second>0</second></starttime><static><file>~/.local/share/backgrounds/bluefin/a.jxl</file><duration>1.0</duration></static></background>",
                 "corrupt.png": "not a png image content",
                 "corrupt.jxl": "not a jxl image content",
                 "corrupt.mp4": "not an mp4 video content",
